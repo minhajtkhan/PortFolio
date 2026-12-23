@@ -1964,7 +1964,76 @@
       }
     }
 
+    /* ==========================================================================
+       SCROLL-BASED ANIMATIONS
+       (Only active when JS adds .anim-ready to <html>; no-JS = fully visible)
+       ========================================================================== */
+    .scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: var(--brand-orange);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      z-index: 1100;
+      pointer-events: none;
+    }
+
+    .site-header.is-scrolled {
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+    }
+
+    .anim-ready [data-reveal] {
+      opacity: 0;
+      transition:
+        opacity 0.9s var(--ease-editorial),
+        transform 1s var(--ease-editorial),
+        filter 1s var(--ease-editorial),
+        clip-path 1.1s var(--ease-editorial);
+      transition-delay: var(--reveal-delay, 0ms);
+      will-change: opacity, transform;
+    }
+
+    .anim-ready [data-reveal="up"] { transform: translate3d(0, 48px, 0); }
+    .anim-ready [data-reveal="down"] { transform: translate3d(0, -32px, 0); }
+    .anim-ready [data-reveal="left"] { transform: translate3d(-64px, 0, 0); }
+    .anim-ready [data-reveal="right"] { transform: translate3d(64px, 0, 0); }
+    .anim-ready [data-reveal="scale"] { transform: scale(0.9); }
+    .anim-ready [data-reveal="pop"] { transform: scale(0.6); }
+    .anim-ready [data-reveal="blur"] { filter: blur(14px); transform: translate3d(0, 24px, 0); }
+    .anim-ready [data-reveal="clip"] {
+      clip-path: inset(0 0 100% 0);
+      transform: translate3d(0, 40%, 0);
+    }
+
+    .anim-ready [data-reveal].is-revealed {
+      opacity: 1;
+      transform: none;
+      filter: none;
+      clip-path: inset(-15% -15% -15% -15%);
+    }
+
+    /* Scroll-linked parallax uses the independent `translate` property,
+       so it composes with reveal/hover transforms without conflicts */
+    [data-parallax] {
+      translate: var(--px, 0px) var(--py, 0px);
+      will-change: translate;
+    }
+
     @media (prefers-reduced-motion: reduce) {
+
+      .anim-ready [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        filter: none !important;
+        clip-path: none !important;
+      }
+
+      [data-parallax] {
+        translate: none !important;
+      }
 
       *,
       *::before,
@@ -1978,6 +2047,9 @@
 </head>
 
 <body>
+
+  <!-- Scroll Progress Indicator -->
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 
   <!-- Accessibility Skip -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -3049,6 +3121,211 @@
       document.getElementById('backToTop').addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+
+      // ------------------------------------------------------------------------
+      // Scroll-Based Animations
+      // ------------------------------------------------------------------------
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const supportsIO = 'IntersectionObserver' in window;
+
+      // Tag a single element / every match of a selector with a reveal variant
+      function reveal(selector, variant, delay) {
+        document.querySelectorAll(selector).forEach(el => {
+          el.setAttribute('data-reveal', variant);
+          if (delay) el.style.setProperty('--reveal-delay', delay + 'ms');
+        });
+      }
+
+      // Tag matches with an incremental (capped) stagger delay
+      function stagger(selector, variant, step, base, cap) {
+        document.querySelectorAll(selector).forEach((el, i) => {
+          el.setAttribute('data-reveal', variant);
+          const d = (base || 0) + Math.min(i * step, cap || 700);
+          el.style.setProperty('--reveal-delay', d + 'ms');
+        });
+      }
+
+      function parallax(selector, speedX, speedY) {
+        document.querySelectorAll(selector).forEach(el => {
+          el.setAttribute('data-parallax', '');
+          el.dataset.px = speedX || 0;
+          el.dataset.py = speedY || 0;
+        });
+      }
+
+      if (!reduceMotion && supportsIO) {
+        // Hero (plays on load, since it is already in view)
+        reveal('.hero-meta-top', 'down', 100);
+        stagger('.hero-giant-title > span', 'clip', 140, 150);
+        reveal('.hero-subparagraph', 'up', 450);
+        reveal('.hero-headline-wrap > div', 'up', 580);
+        reveal('.hero-orange-footer', 'up', 700);
+        reveal('.hero-services-list', 'right', 350);
+        reveal('.hero-portrait-frame', 'scale', 250);
+        reveal('.photo-tag-badge', 'up', 900);
+
+        // About
+        reveal('.statement-tag', 'up');
+        reveal('.statement-headline', 'up', 100);
+        reveal('.statement-subtext', 'up', 200);
+        stagger('.statement-thumb', 'scale', 120, 100);
+
+        // Skills / What I Offer
+        reveal('.offer-header-bar', 'up');
+        reveal('.offer-word-what', 'clip');
+        reveal('.offer-word-ioffer', 'clip', 120);
+        stagger('.offer-card-mini', 'up', 140, 150);
+        stagger('.offer-service-item', 'right', 80, 150);
+        reveal('.skills-pills-box', 'up', 100);
+        stagger('.skill-badge-exact', 'pop', 35, 250, 600);
+
+        // Process
+        reveal('.process-title-group', 'left');
+        reveal('.process-desc', 'right', 120);
+        stagger('.process-card', 'up', 120, 100);
+
+        // Projects
+        reveal('.projects-giant-heading', 'clip');
+        reveal('.projects-editorial-header > .btn', 'right', 200);
+        document.querySelectorAll('.project-editorial-card').forEach((el, i) => {
+          el.setAttribute('data-reveal', 'up');
+          el.style.setProperty('--reveal-delay', (i % 2) * 150 + 'ms');
+        });
+
+        // Experience
+        reveal('.exp-pill-badge', 'pop');
+        reveal('.exp-giant-title', 'clip', 100);
+        reveal('.exp-floating-white-card', 'scale', 150);
+        stagger('.exp-timeline-item', 'left', 130, 250);
+        reveal('.exp-card-cta-row', 'up', 200);
+
+        // Stats
+        stagger('.stat-box', 'up', 110);
+
+        // Testimonials
+        reveal('.testimonials-title', 'clip');
+        reveal('.testimonials-quote-mark', 'pop', 150);
+        reveal('.testimonials-quote-text', 'blur', 250);
+        reveal('.testimonials-author-box', 'up', 400);
+
+        // CTA
+        reveal('.cta-floating-white-card', 'scale');
+        stagger('.cta-floating-white-card > :not(.cta-corner-meta)', 'up', 110, 200);
+
+        // Contact
+        stagger('.contact-info-col > *', 'left', 90);
+        stagger('.direct-contact-item', 'up', 80, 300);
+        reveal('.form-box', 'right', 150);
+
+        // Footer
+        reveal('.footer-portrait-circle', 'pop');
+        stagger('.footer-nav-link', 'up', 50, 100);
+        stagger('.footer-social-btn', 'pop', 80, 200);
+        reveal('.footer-giant-name', 'clip', 150);
+
+        // Parallax layers (horizontal drift on giant editorial words)
+        parallax('.offer-word-what', -0.12, 0);
+        parallax('.offer-word-ioffer', 0.12, 0);
+        parallax('.footer-giant-name', -0.1, 0);
+        parallax('.testimonials-quote-mark', 0, -0.15);
+
+        document.documentElement.classList.add('anim-ready');
+
+        // Remove animation hooks once finished, so original hover/transition styles take over
+        function cleanup(el) {
+          el.removeAttribute('data-reveal');
+          el.classList.remove('is-revealed');
+          el.style.removeProperty('--reveal-delay');
+        }
+
+        const revealObserver = new IntersectionObserver((entries, obs) => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            obs.unobserve(el);
+            el.classList.add('is-revealed');
+
+            const delay = parseInt(el.style.getPropertyValue('--reveal-delay'), 10) || 0;
+            let done = false;
+            const finish = () => { if (!done) { done = true; cleanup(el); } };
+            el.addEventListener('transitionend', function onEnd(e) {
+              if (e.target === el && e.propertyName === 'transform') {
+                el.removeEventListener('transitionend', onEnd);
+                finish();
+              }
+            });
+            setTimeout(finish, delay + 1400);
+          });
+        }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
+
+        // Wait a frame so the initial hidden state is painted before observing
+        requestAnimationFrame(() => {
+          document.querySelectorAll('[data-reveal]').forEach(el => revealObserver.observe(el));
+        });
+      }
+
+      // Animated stat counters (e.g. "98%", "15+")
+      const counters = document.querySelectorAll('.stat-huge-number');
+      if (!reduceMotion && supportsIO) {
+        const counterObserver = new IntersectionObserver((entries, obs) => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            obs.unobserve(entry.target);
+            const el = entry.target;
+            const match = el.textContent.trim().match(/^(\d+)(.*)$/);
+            if (!match) return;
+            const target = parseInt(match[1], 10);
+            const suffix = match[2];
+            const duration = 1800;
+            const start = performance.now();
+            el.textContent = '0' + suffix;
+            (function tick(now) {
+              const t = Math.min((now - start) / duration, 1);
+              const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t); // easeOutExpo
+              el.textContent = Math.round(target * eased) + suffix;
+              if (t < 1) requestAnimationFrame(tick);
+            })(start);
+          });
+        }, { threshold: 0.6 });
+        counters.forEach(c => counterObserver.observe(c));
+      }
+
+      // Scroll progress bar, header shadow & parallax (single rAF-throttled loop)
+      const progressBar = document.getElementById('scrollProgress');
+      const siteHeader = document.getElementById('siteHeader');
+      const parallaxEls = Array.from(document.querySelectorAll('[data-parallax]'));
+      let ticking = false;
+
+      function onScrollFrame() {
+        ticking = false;
+        const scrollY = window.scrollY || window.pageYOffset;
+        const vh = window.innerHeight;
+        const maxScroll = document.documentElement.scrollHeight - vh;
+        const progress = maxScroll > 0 ? scrollY / maxScroll : 0;
+
+        if (progressBar) progressBar.style.transform = 'scaleX(' + progress.toFixed(4) + ')';
+        if (siteHeader) siteHeader.classList.toggle('is-scrolled', scrollY > 20);
+
+        parallaxEls.forEach(el => {
+          // Measure the parent (unaffected by our translate) to avoid feedback loops
+          const rect = el.parentElement.getBoundingClientRect();
+          if (rect.bottom < -200 || rect.top > vh + 200) return;
+          const offset = (rect.top + rect.height / 2) - vh / 2;
+          el.style.setProperty('--px', (offset * parseFloat(el.dataset.px)).toFixed(1) + 'px');
+          el.style.setProperty('--py', (offset * parseFloat(el.dataset.py)).toFixed(1) + 'px');
+        });
+      }
+
+      function requestScrollFrame() {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(onScrollFrame);
+        }
+      }
+
+      window.addEventListener('scroll', requestScrollFrame, { passive: true });
+      window.addEventListener('resize', requestScrollFrame);
+      onScrollFrame();
 
     })();
   </script>
